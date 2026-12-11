@@ -4,13 +4,11 @@ import Link from "next/link";
 import { LogEntryView } from "@/components/log-entry";
 import { PageShell } from "@/components/page-shell";
 import { getAllLogEntries, getLogEntry } from "@/lib/content";
+import { plainExcerpt } from "@/lib/excerpt";
+import { SITE } from "@/lib/site";
 
 export function generateStaticParams() {
   return getAllLogEntries().map((e) => ({ slug: e.slug }));
-}
-
-function firstParagraph(body: string): string {
-  return (body.split(/\n\s*\n/).map((p) => p.trim()).find(Boolean) ?? "").slice(0, 200);
 }
 
 export async function generateMetadata({
@@ -21,10 +19,28 @@ export async function generateMetadata({
   const { slug } = await params;
   const entry = getLogEntry(slug);
   if (!entry) return { title: "Not found" };
-  const description = firstParagraph(entry.body);
+  const description = plainExcerpt(entry.body);
+  const url = `/log/${entry.slug}`;
+  // openGraph/twitter replace the layout's objects wholesale (shallow merge),
+  // so siteName and card type are restated here.
   return {
     title: entry.title,
     description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "article",
+      url,
+      title: entry.title,
+      description,
+      siteName: SITE.name,
+      publishedTime: entry.date,
+      authors: [SITE.name],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: entry.title,
+      description,
+    },
   };
 }
 
@@ -46,7 +62,7 @@ export default async function LogEntryPage({
         <span className="arrow inline-block rotate-180">→</span>
         <span className="ml-1">Log</span>
       </Link>
-      <LogEntryView entry={entry} />
+      <LogEntryView entry={entry} linkTitle={false} />
     </PageShell>
   );
 }

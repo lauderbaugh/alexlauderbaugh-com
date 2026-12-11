@@ -9,9 +9,11 @@ import { TypeBadge } from "./type-badge";
 interface LogEntryProps {
   entry: LogEntry;
   compact?: boolean;
+  /** Link the title to the entry's permalink. Off on the permalink page itself. */
+  linkTitle?: boolean;
 }
 
-export function LogEntryView({ entry, compact = false }: LogEntryProps) {
+export function LogEntryView({ entry, compact = false, linkTitle = true }: LogEntryProps) {
   const visibleBody = compact
     ? (entry.body.split(/\n\s*\n/)[0] ?? "").trim()
     : entry.body;
@@ -50,7 +52,16 @@ export function LogEntryView({ entry, compact = false }: LogEntryProps) {
           )}
         </div>
         <h3 className="serif text-[22px] font-medium leading-snug tracking-tight">
-          {entry.title}
+          {linkTitle ? (
+            <Link
+              href={`/log/${entry.slug}`}
+              className="hover:text-accent dark:hover:text-d-accent transition-colors"
+            >
+              {entry.title}
+            </Link>
+          ) : (
+            entry.title
+          )}
         </h3>
         {entry.author && (
           <p className="text-[14px] text-muted dark:text-d-muted mt-1">
