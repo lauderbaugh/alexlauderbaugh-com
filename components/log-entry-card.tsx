@@ -32,7 +32,12 @@ export function LogEntryCard({ entry }: { entry: LogEntry }) {
         {entry.rating && <span> · {entry.rating}</span>}
       </div>
       <h3 className="serif text-[22px] font-medium leading-snug tracking-tight mt-3">
-        {entry.title}
+        <Link
+          href={`/log/${entry.slug}`}
+          className="hover:text-accent dark:hover:text-d-accent transition-colors"
+        >
+          {entry.title}
+        </Link>
       </h3>
       <div className="prose-body mt-3 text-[16px] text-ink dark:text-d-ink max-w-[58ch]">
         <MDXRemote source={entry.body} components={mdxComponents} />

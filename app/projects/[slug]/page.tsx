@@ -6,6 +6,7 @@ import { mdxComponents } from "@/components/mdx-components";
 import { PageShell } from "@/components/page-shell";
 import { SmartLink } from "@/components/smart-link";
 import { getAllLogEntries, getAllProjects, getProject } from "@/lib/content";
+import { SITE } from "@/lib/site";
 
 export function generateStaticParams() {
   return getAllProjects().map((p) => ({ slug: p.slug }));
@@ -19,9 +20,25 @@ export async function generateMetadata({
   const { slug } = await params;
   const project = getProject(slug);
   if (!project) return { title: "Not found" };
+  const url = `/projects/${project.slug}`;
+  // openGraph/twitter replace the layout's objects wholesale (shallow merge),
+  // so siteName and card type are restated here.
   return {
     title: project.title,
     description: project.summary,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      url,
+      title: project.title,
+      description: project.summary,
+      siteName: SITE.name,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: project.title,
+      description: project.summary,
+    },
   };
 }
 
