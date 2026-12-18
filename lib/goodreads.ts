@@ -1,42 +1,46 @@
 import "server-only";
 
-// Goodreads retired its public shelf RSS (and put shelf pages behind sign-in)
-// in 2026, so the count can't be fetched from here any more. Instead a local
-// job (scripts/goodreads-sync.mjs, run by launchd on Alex's laptop) reads the
-// signed-in shelf and writes the result to a Vercel Global Config item. This
-// module only reads that item.
+// The count comes from Goodreads' Reading Challenge widget: a public script
+// meant for embedding on personal sites, so it needs no login. It only covers
+// years where Alex has joined the challenge.
 
-export const GOODREADS_ITEM_KEY = "goodreadsReadCount";
+const USER_ID = "69418981";
+const WIDGET_URL = `https://www.goodreads.com/user_challenges/widget/${USER_ID}`;
 
-type ReadCount = { year: number; count: number; updatedAt: string };
+// Pulls the year and count out of "2026 Reading Challenge … 127 of 85 (100%)".
+function parseWidget(js: string): { year: number; count: number } | null {
+  const year = js.match(/>\s*(\d{4}) Reading Challenge\s*</);
+  const count = js.match(/>\s*([\d,]+) of [\d,]+ \(\d+%\)\s*</);
+  if (!year || !count) return null;
+  return { year: Number(year[1]), count: Number(count[1].replace(/,/g, "")) };
+}
 
-// Global Config connection string, e.g.
-// https://edge-config.vercel.com/ecfg_xxx?token=yyy
-function itemUrl(): string | null {
-  const conn = process.env.GLOBAL_CONFIG ?? process.env.EDGE_CONFIG;
-  if (!conn) return null;
-  try {
-    const url = new URL(conn);
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/item/${GOODREADS_ITEM_KEY}`;
-    return url.toString();
-  } catch {
-    return null;
-  }
+async function fetchWidget(): Promise<{ year: number; count: number }> {
+  const res = await fetch(WIDGET_URL, {
+    next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(10_000),
+  });
+  // Exactly 200: Goodreads serves bot challenges as an empty 202.
+  if (res.status !== 200) throw new Error(`Goodreads widget returned HTTP ${res.status}`);
+  const parsed = parseWidget(await res.text());
+  if (!parsed) throw new Error("Goodreads widget: couldn't find the reading count");
+  return parsed;
 }
 
 // Returns the number of books read on Goodreads in `year`, or null when the
-// stored value is missing, unreadable, or for a different year (e.g. the
-// laptop hasn't synced since New Year). Callers should hide the counter on null.
+// challenge is for another year (e.g. the new one hasn't been joined yet).
+// Callers should hide the counter on null.
+//
+// On failure this throws at runtime, so ISR keeps serving the last good page.
+// During a build there is no previous page, so it returns null instead of
+// failing the deploy; the next revalidation fills the count in.
 export async function getBooksReadInYear(year: number): Promise<number | null> {
-  const url = itemUrl();
-  if (!url) return null;
   try {
-    const res = await fetch(url, { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    const data = (await res.json()) as Partial<ReadCount> | null;
-    if (data?.year !== year || typeof data.count !== "number") return null;
-    return data.count;
-  } catch {
+    const challenge = await fetchWidget();
+    return challenge.year === year ? challenge.count : null;
+  } catch (err) {
+    if (process.env.NEXT_PHASE !== "phase-production-build") throw err;
+    console.warn("Building without the Goodreads count:", err);
     return null;
   }
 }

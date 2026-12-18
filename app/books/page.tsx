@@ -12,7 +12,7 @@ const PAGE: PageMeta = {
 
 export const metadata: Metadata = PAGE;
 
-// Pick up the synced Goodreads count hourly without a redeploy.
+// Pick up the Goodreads count hourly without a redeploy.
 export const revalidate = 3600;
 
 export default async function BooksPage() {
